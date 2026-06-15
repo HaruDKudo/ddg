@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>毒電波を出しているのは誰だ！</title>
+<style>
+body{font-family:sans-serif;background:#111;color:#ddd;margin:0}
+header{background:#1b1b1b;padding:12px 20px;border-bottom:1px solid #333}
+main{display:flex;height:calc(100vh - 60px)}
+#left{width:340px;overflow:auto;border-right:1px solid #333;padding:12px}
+#right{flex:1;overflow:auto;padding:12px}
+.card{background:#1a1a1a;border:1px solid #333;padding:10px;margin-bottom:10px;border-radius:6px}
+input,select,button{padding:6px}
+.log{background:#1a1a1a;border:1px solid #333;padding:8px;margin:6px 0;border-radius:5px}
+.small{color:#aaa;font-size:0.9em}
+summary{cursor:pointer}
+</style>
+</head>
+<body>
+<header><h2>毒電波を出しているのは誰だ！</h2></header>
+<main>
+<div id="left">
+<div class="card">
+<h3>プロローグ</h3>
+<p>20XX年5月、市内で頭痛・耳鳴り・幻聴の報告が急増した。SNSでは「毒電波事件」と呼ばれ始めている。</p>
+<p>発症者は研究地区周辺に集中。電波異常対策課は調査を開始した。</p>
+</div>
+
+<div class="card">
+<h3>容疑者ファイル</h3>
+<div id="suspects"></div>
+</div>
+
+<div class="card">
+<h3>初期資料</h3>
+<ul>
+<li>体調不良報告：4月2件→5月31件</li>
+<li>研究地区周辺に報告集中</li>
+<li>「毒電波」がSNSで急速拡散</li>
+</ul>
+</div>
+
+<div class="card">
+<input id="searchBox" placeholder="キーワード">
+<button onclick="searchLogs()">検索</button>
+<div id="status"></div>
+</div>
+
+<div class="card">
+<h3>検索履歴</h3>
+<div id="history"></div>
+</div>
+
+<div class="card">
+<h3>犯人を指名</h3>
+<select id="suspectSelect">
+<option>佐藤</option>
+<option>田中</option>
+<option>鈴木</option>
+</select>
+<button onclick="accuse()">指名</button>
+<div id="result"></div>
+</div>
+</div>
+
+<div id="right">
+<button onclick="view='category';render()">カテゴリ表示</button>
+<button onclick="view='timeline';render()">タイムライン表示</button>
+<div id="logs"></div>
+</div>
+</main>
+
+<script>
+let view='category';
+const suspects={
+"佐藤":0,"田中":0,"鈴木":0
+};
+
+const logs=[
+// ---- SNS ----
+{id:1, cat:"SNS", time:"19:42", text:"駅前で急に耳鳴りした。最近多い。#毒電波", keys:["耳鳴り"]},
+{id:2, cat:"SNS", time:"20:17", text:"また20時すぎから頭が重くなってきた。もう三週間続いてる。", keys:["頭痛","20時"]},
+{id:3, cat:"SNS", time:"20:21", text:"研究棟の屋上また光ってた。あそこ何してるんだろ。", keys:["研究棟","屋上"]},
+{id:18,cat:"SNS", time:"19:55", text:"幻聴がひどい。誰かが耳元で数字を読み上げてる気がする。精神科行くべき？", keys:["幻聴","耳鳴り"]},
+{id:19,cat:"SNS", time:"20:33", text:"うちの犬が19時すぎから落ち着かない。電磁波に敏感なんかな。", keys:["電磁波","19時"]},
+{id:20,cat:"SNS", time:"21:05", text:"佐藤電器の裏手でまた作業してる人見た。夜なのに。#研究地区", keys:["佐藤","作業"]},
+{id:21,cat:"SNS", time:"20:44", text:"田中さんちのアンテナ、最近やたら方向変わってる。昔からああだっけ？", keys:["田中","アンテナ"]},
+{id:22,cat:"SNS", time:"22:18", text:"症状、研究棟から半径500m以内に住んでる人ばかりって気づいた。マップに書き込んでみたら一致した。", keys:["研究棟","範囲","地図"]},
+
+// ---- 防犯カメラ ----
+{id:4, cat:"防犯カメラ", time:"20:03", text:"研究棟搬入口：大型電源装置を台車で搬入する人物（顔確認不可）。", keys:["研究棟","電源"]},
+{id:5, cat:"防犯カメラ", time:"20:05", text:"研究棟屋上：発光を確認。断続的に約40分間継続。", keys:["研究棟","屋上","発光"]},
+{id:6, cat:"防犯カメラ", time:"20:07", text:"田中宅屋根：アンテナが北北東方向へ回転。約5分後に停止。", keys:["田中","アンテナ"]},
+{id:23,cat:"防犯カメラ", time:"19:48", text:"研究棟正面：鈴木准教授（推定）が入館。IDカードで認証。", keys:["鈴木","研究棟","入館"]},
+{id:24,cat:"防犯カメラ", time:"21:02", text:"研究棟正面：鈴木准教授（推定）が退館。大型バッグを携帯。", keys:["鈴木","研究棟","退館"]},
+{id:25,cat:"防犯カメラ", time:"20:15", text:"佐藤電器・店舗裏口：人物が出入りする様子なし。シャッター閉。", keys:["佐藤","電器"]},
+{id:26,cat:"防犯カメラ", time:"20:52", text:"研究棟周辺：住民とみられる複数人が頭を押さえながら歩行。", keys:["研究棟","住民","頭痛"]},
+
+// ---- 聞き取り ----
+{id:7, cat:"聞き取り", time:"20:40", text:"田中（無線愛好家）『あの夜は自分の無線機の出力調整をしていた。144MHz帯のみ使用。脳波には無関係だ』", keys:["田中","無線","144MHz"]},
+{id:8, cat:"聞き取り", time:"20:45", text:"佐藤（電器店主）『20時には常連客と一緒に駅前の居酒屋「まるまつ」にいた。領収書もある』", keys:["佐藤","アリバイ","居酒屋"]},
+{id:27,cat:"聞き取り", time:"翌日",  text:"田中『144MHz帯の出力は最大50Wだ。脳波への影響は科学的にあり得ない。鈴木先生の研究はGHz帯を使っていると聞いたことがある』", keys:["田中","144MHz","鈴木","GHz"]},
+{id:28,cat:"聞き取り", time:"翌日",  text:"佐藤『アンテナは確かに店で売ってる。でも俺は電波出力の資格を持ってない。ただの販売業者だ』", keys:["佐藤","アンテナ","資格"]},
+{id:29,cat:"聞き取り", time:"翌日",  text:"近隣住民・林氏『鈴木先生、最近週3回は夜遅くまで研究棟に残ってる。4月ごろから増えた』", keys:["鈴木","研究棟","夜間"]},
+{id:30,cat:"聞き取り", time:"翌日",  text:"大学事務・木村氏『鈴木研究室は今年度から電力使用量が前年比220%に増加。設備更新の届けは出ていない』", keys:["鈴木","電力","研究棟"]},
+
+// ---- 研究資料 ----
+{id:9, cat:"研究資料", time:"不明", text:"【内部資料】非侵襲脳波同期システム Ver2.1 ― 出力周波数帯：3.2〜4.8GHz", keys:["脳波","研究","GHz","周波数"]},
+{id:10,cat:"研究資料", time:"不明", text:"【実験ログ 4/14】被験者3名に頭痛・耳鳴りの報告あり。出力を下げて再試験予定。", keys:["脳波","頭痛","耳鳴り","実験"]},
+{id:31,cat:"研究資料", time:"不明", text:"【実験ログ 4/28】出力を1.5倍に増加。被験者ではなく、建物外部からの報告が増え始める。原因調査中。", keys:["出力","実験","漏洩"]},
+{id:32,cat:"研究資料", time:"不明", text:"【機器仕様書】送信アンテナの遮蔽材：アルミ蒸着シート（単層）。設計上の遮蔽率：約60%。", keys:["アンテナ","遮蔽","漏洩"]},
+{id:33,cat:"研究資料", time:"不明", text:"【ノート断片】想定外の出力増幅が確認された。原因：共振周波数のずれ。対策未実施。", keys:["出力","共振","脳波"]},
+
+// ---- メール ----
+{id:11,cat:"メール", time:"5/02", text:"送信者：鈴木→研究補助員A「今週中に出力をさらに上げる。データが足りない。夜間に実施する」", keys:["鈴木","出力","夜間"]},
+{id:12,cat:"メール", time:"5/08", text:"送信者：鈴木→研究補助員A「安全基準は未確認だが、実験を優先する。問題が出たら止める」", keys:["鈴木","安全","実験"]},
+{id:34,cat:"メール", time:"5/10", text:"送信者：研究補助員A→鈴木「先生、昨夜の実験後に近所から苦情電話がありました。続けますか？」", keys:["苦情","実験","鈴木"]},
+{id:35,cat:"メール", time:"5/10", text:"送信者：鈴木→研究補助員A「苦情は無視。データ収集を優先。ただし遮蔽の補強を検討する」", keys:["鈴木","遮蔽","苦情"]},
+{id:36,cat:"メール", time:"5/15", text:"送信者：不明→市役所「研究棟から危険な電波が出ているかもしれない。調査してほしい」※内部告発とみられる", keys:["内部告発","研究棟","市役所"]},
+
+// ---- 市役所・公的記録 ----
+{id:13,cat:"市役所",  time:"不明", text:"5月の電波関連苦情：研究地区から31件。前年同月は2件。", keys:["研究棟","苦情","件数"]},
+{id:37,cat:"市役所",  time:"不明", text:"電波法に基づく届け出確認：田中宅は第4級アマチュア無線技士免許（144MHz）。出力・周波数ともに適法範囲内。", keys:["田中","無線","免許","適法"]},
+{id:38,cat:"市役所",  time:"不明", text:"佐藤電器：電波出力機器の販売営業許可あり。自局の送信設備なし。過去に電波法違反歴なし。", keys:["佐藤","電器","違反なし"]},
+{id:39,cat:"市役所",  time:"不明", text:"大学研究棟の電波利用申請：直近5年で出力増加の申請なし。現在の登録出力は100mW以下。", keys:["研究棟","申請","出力","違反"]},
+
+// ---- 店舗記録 ----
+{id:14,cat:"店舗記録",time:"不明", text:"佐藤電器：大型パラボラアンテナ（直径1.2m）を3台在庫。購入者：大学関係者1名（4月）、個人1名（2月）。", keys:["佐藤","アンテナ","大学","鈴木"]},
+{id:40,cat:"店舗記録",time:"4月",  text:"佐藤電器・売上記録：大型電源ユニット（3kW）×2台を大学関係者に販売。納品先：研究棟。", keys:["佐藤","電源","研究棟","鈴木"]},
+
+// ---- 学会・論文資料 ----
+{id:15,cat:"学会資料",time:"不明", text:"（学会発表要旨）鈴木研究室『非侵襲脳波同期システムの屋外適用に関する予備的検討』― GHz帯電波を使用した遠隔同期の可能性", keys:["鈴木","脳波","GHz","屋外"]},
+{id:41,cat:"学会資料",time:"不明", text:"（論文）先行研究：3〜5GHz帯の連続照射が脳波に干渉する可能性が動物実験で示唆されている。人体への影響は未確認。", keys:["GHz","脳波","影響","周波数"]},
+
+// ---- 事故・技術報告 ----
+{id:16,cat:"事故報告書",time:"不明", text:"【技術調査報告】遮蔽材の単層アルミシートでは3GHz以上の周波数で遮蔽率が著しく低下することが判明。", keys:["遮蔽","漏洩","GHz","周波数"]},
+{id:17,cat:"事故報告書",time:"不明", text:"【技術調査報告】実測値：研究棟外壁から50m地点で電波強度が安全基準値の3.8倍を記録。", keys:["事故","研究棟","電波強度","安全"]},
+{id:42,cat:"事故報告書",time:"不明", text:"【技術調査報告】症状の発生時刻と研究棟の電力使用ログが一致。相関係数0.94。", keys:["事故","発症","電力","一致"]},
+
+// ---- 目撃証言 ----
+{id:43,cat:"目撃証言", time:"20:00頃", text:"研究棟向かいのコンビニ店員「毎週月水金の夜8時前後に研究棟の窓が強く光る。5月から始まった」", keys:["研究棟","発光","頻度"]},
+{id:44,cat:"目撃証言", time:"翌朝",   text:"清掃員・西村氏「研究棟3階の鈴木研究室の前、アルミシートの破片が廊下に落ちていた。毎週月水金の朝に見かける」", keys:["鈴木","研究棟","遮蔽","頻度"]},
+{id:45,cat:"目撃証言", time:"不明",   text:"同僚研究者・橋本氏「鈴木先生から『実験結果が出たら論文化する前に特許を取る』と聞いた。急いでいる様子だった」", keys:["鈴木","実験","特許","焦り"]},
+];
+
+const discovered=new Set();
+
+function updateSuspicion(){
+suspects["佐藤"]=0;
+suspects["田中"]=0;
+suspects["鈴木"]=0;
+for(const id of discovered){
+const l=logs.find(x=>x.id===id);
+// 佐藤：アリバイ・違反なし系は加点しない
+if(l.keys.includes("佐藤")&&!l.keys.includes("アリバイ")&&!l.keys.includes("違反なし")) suspects["佐藤"]++;
+// 田中：免許・適法・アリバイ系は加点しない
+if(l.keys.includes("田中")&&!l.keys.includes("免許")&&!l.keys.includes("適法")) suspects["田中"]++;
+// 鈴木：直接証拠と間接証拠で加点
+if(l.keys.includes("鈴木")) suspects["鈴木"]+=2;
+else if(l.keys.includes("脳波")||l.keys.includes("漏洩")||l.keys.includes("遮蔽")||l.keys.includes("GHz")) suspects["鈴木"]++;
+// 共通：研究棟の出力・違反系は鈴木に加点
+if(l.keys.includes("違反")&&l.keys.includes("研究棟")) suspects["鈴木"]++;
+}
+let html="";
+for(const [name,val] of Object.entries(suspects)){
+html+=`<div><b>${name}</b><br>疑惑レベル ${"★".repeat(Math.min(5,val))}${"☆".repeat(5-Math.min(5,val))}</div><hr>`;
+}
+document.getElementById("suspects").innerHTML=html;
+}
+
+function searchLogs(){
+const q=document.getElementById("searchBox").value.trim();
+if(!q) return;
+let found=0;
+logs.forEach(l=>{
+const hit=l.text.includes(q)||l.keys.some(k=>k.includes(q));
+if(hit){
+if(!discovered.has(l.id)) found++;
+discovered.add(l.id);
+}
+});
+document.getElementById("status").textContent=`検索「${q}」→ ${found}件の新規ログ（発見済み：${discovered.size}／${logs.length}件）`;
+document.getElementById("history").innerHTML=`<div>${q} (${found}件)</div>`+document.getElementById("history").innerHTML;
+updateSuspicion();
+render();
+}
+
+function render(){
+const arr=logs.filter(l=>discovered.has(l.id));
+if(arr.length===0){document.getElementById("logs").innerHTML="<p>まだログは発見されていません。</p>";return;}
+if(view==="timeline"){
+document.getElementById("logs").innerHTML=arr.map(l=>`<div class="log"><div class="small">${l.time}</div><b>${l.cat}</b><br>${l.text}</div>`).join("");
+return;
+}
+const groups={};
+arr.forEach(l=>{(groups[l.cat]??=[]).push(l);});
+let h="";
+for(const c of Object.keys(groups)){
+h+=`<details open><summary>${c} (${groups[c].length}件)</summary>`;
+groups[c].forEach(l=>h+=`<div class="log"><div class="small">${l.time}</div>${l.text}</div>`);
+h+="</details>";
+}
+document.getElementById("logs").innerHTML=h;
+}
+
+function accuse(){
+const s=document.getElementById("suspectSelect").value;
+document.getElementById("result").innerHTML=(s==="鈴木")
+?"<b>正解！</b><br>鈴木研究室の脳波同期システムの出力試験と遮蔽不良が原因だった。"
+:"不正解。決定的証拠が不足している。";
+}
+updateSuspicion();
+</script>
+</body>
+</html>
